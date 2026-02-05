@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <item
+        android:id="@+id/sosFragment"
+        android:icon="@drawable/ic_sos_nav"
+        android:title="SOS" />
+
+    <item
+        android:id="@+id/helperFragment"
+        android:icon="@drawable/ic_helper_nav"
+        android:title="Helper" />
+
+    <item
+        android:id="@+id/contactsFragment"
+        android:icon="@drawable/ic_contacts_nav"
+        android:title="Contacts" />
+
+    <item
+        android:id="@+id/profileFragment"
+        android:icon="@drawable/ic_profile_nav"
+        android:title="Profile" />
+
+</menu>

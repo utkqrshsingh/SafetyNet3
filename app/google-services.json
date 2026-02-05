@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1010595482912",
+    "project_id": "safetynet-dddc3",
+    "storage_bucket": "safetynet-dddc3.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1010595482912:android:0918ae54a763e97a705b45",
+        "android_client_info": {
+          "package_name": "com.startupstudios.safetynet"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDNV2SmyEQ_eoIC99Z6JaFL6RPG5NPMlOM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

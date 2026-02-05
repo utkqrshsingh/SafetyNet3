@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<navigation xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/nav_main"
+    app:startDestination="@id/sosFragment">
+
+    <fragment
+        android:id="@+id/sosFragment"
+        android:name="com.startupstudios.safetynet.ui.sos.SOSFragment"
+        android:label="SOS" />
+
+    <fragment
+        android:id="@+id/helperFragment"
+        android:name="com.startupstudios.safetynet.ui.helper.HelperDashboardFragment"
+        android:label="Helper" />
+
+    <fragment
+        android:id="@+id/contactsFragment"
+        android:name="com.startupstudios.safetynet.ui.contacts.ContactsFragment"
+        android:label="Contacts" />
+
+    <fragment
+        android:id="@+id/profileFragment"
+        android:name="com.startupstudios.safetynet.ui.profile.ProfileFragment"
+        android:label="Profile" />
+
+</navigation>

@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SafetyNet</string>
+
+    <!-- General -->
+    <string name="ok">OK</string>
+    <string name="cancel">Cancel</string>
+    <string name="save">Save</string>
+    <string name="delete">Delete</string>
+    <string name="edit">Edit</string>
+    <string name="done">Done</string>
+    <string name="next">Next</string>
+    <string name="back">Back</string>
+    <string name="submit">Submit</string>
+    <string name="retry">Retry</string>
+    <string name="loading">Loading...</string>
+    <string name="please_wait">Please wait...</string>
+
+    <!-- Auth -->
+    <string name="login">Login</string>
+    <string name="register">Register</string>
+    <string name="logout">Logout</string>
+    <string name="phone_number">Phone Number</string>
+    <string name="enter_phone">Enter your phone number</string>
+    <string name="send_otp">Send OTP</string>
+    <string name="verify_otp">Verify OTP</string>
+    <string name="enter_otp">Enter OTP</string>
+    <string name="resend_otp">Resend OTP</string>
+    <string name="otp_sent">OTP sent successfully</string>
+    <string name="invalid_phone">Please enter a valid 10-digit phone number</string>
+    <string name="invalid_otp">Please enter a valid 6-digit OTP</string>
+
+    <!-- Aadhaar -->
+    <string name="aadhaar_verification">Aadhaar Verification</string>
+    <string name="enter_aadhaar">Enter your 12-digit Aadhaar number</string>
+    <string name="verify_aadhaar">Verify Aadhaar</string>
+    <string name="aadhaar_verified">Aadhaar verified successfully</string>
+    <string name="skip_for_now">Skip for now</string>
+
+    <!-- SOS -->
+    <string name="sos">SOS</string>
+    <string name="sos_button">SOS Button</string>
+    <string name="trigger_sos">Trigger SOS</string>
+    <string name="cancel_sos">Cancel SOS</string>
+    <string name="resolve_sos">Resolve SOS</string>
+    <string name="sos_active">SOS Active</string>
+    <string name="hold_to_trigger">Press and hold for 3 seconds</string>
+    <string name="sending_sos">Sending SOS...</string>
+    <string name="sos_sent">SOS sent! Help is on the way.</string>
+    <string name="waiting_for_helpers">Waiting for helpers...</string>
+    <string name="help_coming">Help is on the way!</string>
+    <string name="helper_arrived">Helper has arrived!</string>
+
+    <!-- SOS Types -->
+    <string name="sos_type_medical">Medical Emergency</string>
+    <string name="sos_type_accident">Accident</string>
+    <string name="sos_type_harassment">Harassment</string>
+    <string name="sos_type_fire">Fire</string>
+    <string name="sos_type_theft">Theft</string>
+    <string name="sos_type_violence">Violence</string>
+    <string name="sos_type_other">Other Emergency</string>
+
+    <!-- Helper -->
+    <string name="become_helper">Become a Helper</string>
+    <string name="helper_dashboard">Helper Dashboard</string>
+    <string name="available">Available</string>
+    <string name="offline">Offline</string>
+    <string name="go_online">Go Online</string>
+    <string name="go_offline">Go Offline</string>
+    <string name="respond">Respond</string>
+    <string name="decline">Decline</string>
+    <string name="accept">Accept</string>
+    <string name="i_have_arrived">I have arrived</string>
+    <string name="mark_completed">Mark Completed</string>
+
+    <!-- Contacts -->
+    <string name="emergency_contacts">Emergency Contacts</string>
+    <string name="add_contact">Add Contact</string>
+    <string name="edit_contact">Edit Contact</string>
+    <string name="contact_name">Name</string>
+    <string name="contact_phone">Phone Number</string>
+    <string name="relationship">Relationship</string>
+    <string name="max_contacts_reached">Maximum %d contacts allowed</string>
+
+    <!-- Profile -->
+    <string name="profile">Profile</string>
+    <string name="edit_profile">Edit Profile</string>
+    <string name="name">Name</string>
+    <string name="email">Email</string>
+    <string name="phone">Phone</string>
+
+    <!-- Settings -->
+    <string name="settings">Settings</string>
+    <string name="notifications">Notifications</string>
+    <string name="sound">Sound</string>
+    <string name="vibration">Vibration</string>
+    <string name="privacy_policy">Privacy Policy</string>
+    <string name="terms_of_service">Terms of Service</string>
+    <string name="about">About</string>
+    <string name="version">Version</string>
+
+    <!-- Permissions -->
+    <string name="location_permission_required">Location permission is required for SOS</string>
+    <string name="notification_permission_required">Notification permission is required for alerts</string>
+    <string name="background_location_required">Background location is required for helper mode</string>
+
+    <!-- Errors -->
+    <string name="error_occurred">An error occurred</string>
+    <string name="network_error">Network error. Please check your connection.</string>
+    <string name="location_error">Unable to get your location</string>
+    <string name="try_again">Please try again</string>
+
+    <!-- Widget -->
+    <string name="widget_description">Quick SOS button for emergencies</string>
+</resources>
