@@ -1,13 +1,17 @@
 package com.startupstudios.safetynet.ui.helper
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.app.ActivityCompat
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
+import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.OnMapReadyCallback
@@ -18,25 +22,40 @@ import com.google.android.gms.maps.model.Marker
 import com.google.android.gms.maps.model.MarkerOptions
 import com.startupstudios.safetynet.R
 import com.startupstudios.safetynet.data.remote.dto.response.NearbySOSData
+import com.startupstudios.safetynet.data.remote.firebase.FirestoreManager
 import com.startupstudios.safetynet.databinding.FragmentHelperDashboardBinding
 import com.startupstudios.safetynet.service.LocationService
 import com.startupstudios.safetynet.ui.common.BaseFragment
 import com.startupstudios.safetynet.ui.helper.adapters.NearbySOSAdapter
+import com.startupstudios.safetynet.ui.maps.MapsHelper
 import com.startupstudios.safetynet.utils.Constants
 import com.startupstudios.safetynet.utils.PermissionUtils
 import com.startupstudios.safetynet.utils.Resource
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class HelperDashboardFragment : BaseFragment<FragmentHelperDashboardBinding>(), OnMapReadyCallback {
 
     private val viewModel: HelperViewModel by viewModels()
 
+    @Inject
+    lateinit var mapsHelper: MapsHelper
+
+    @Inject
+    lateinit var firestoreManager: FirestoreManager
+
+    @Inject
+    lateinit var fusedLocationClient: FusedLocationProviderClient
+
     private var googleMap: GoogleMap? = null
     private val sosMarkers = mutableMapOf<String, Marker>()
     private lateinit var nearbySOSAdapter: NearbySOSAdapter
+
+    private var currentLatitude: Double = 0.0
+    private var currentLongitude: Double = 0.0
 
     override fun getViewBinding(
         inflater: LayoutInflater,
@@ -51,6 +70,7 @@ class HelperDashboardFragment : BaseFragment<FragmentHelperDashboardBinding>(), 
         setupViews()
         setupRecyclerView()
         observeViewModel()
+        getCurrentLocation()
     }
 
     private fun setupViews() {
@@ -58,6 +78,7 @@ class HelperDashboardFragment : BaseFragment<FragmentHelperDashboardBinding>(), 
             viewModel.updateAvailability(isChecked)
             if (isChecked) {
                 startLocationService()
+                startObservingNearbySOS()
             } else {
                 stopLocationService()
             }
@@ -65,6 +86,22 @@ class HelperDashboardFragment : BaseFragment<FragmentHelperDashboardBinding>(), 
 
         binding.btnBecomeHelper.setOnClickListener {
             startActivity(Intent(requireContext(), RegisterHelperActivity::class.java))
+        }
+
+        binding.fabRefresh.setOnClickListener {
+            getCurrentLocation()
+            viewModel.refreshNearbySOS()
+        }
+
+        binding.fabMyLocation.setOnClickListener {
+            if (currentLatitude != 0.0 && currentLongitude != 0.0) {
+                googleMap?.animateCamera(
+                    CameraUpdateFactory.newLatLngZoom(
+                        LatLng(currentLatitude, currentLongitude),
+                        14f
+                    )
+                )
+            }
         }
     }
 
@@ -102,12 +139,7 @@ class HelperDashboardFragment : BaseFragment<FragmentHelperDashboardBinding>(), 
         viewLifecycleOwner.lifecycleScope.launch {
             viewModel.isHelperActive.collectLatest { isActive ->
                 binding.switchAvailability.isChecked = isActive
-                binding.tvStatus.text = if (isActive) "You are online and available" else "You are offline"
-                binding.tvStatus.setTextColor(
-                    requireContext().getColor(
-                        if (isActive) R.color.success_green else R.color.text_secondary
-                    )
-                )
+                updateAvailabilityUI(isActive)
             }
         }
 
@@ -126,6 +158,7 @@ class HelperDashboardFragment : BaseFragment<FragmentHelperDashboardBinding>(), 
                     }
                     is Resource.Error -> {
                         binding.progressBar.visibility = View.GONE
+                        showToast(result.message ?: "Failed to load nearby SOS")
                     }
                 }
             }
@@ -135,25 +168,72 @@ class HelperDashboardFragment : BaseFragment<FragmentHelperDashboardBinding>(), 
             viewModel.helperStats.collectLatest { stats ->
                 stats?.let {
                     binding.tvTotalHelped.text = it.totalHelps.toString()
+                    binding.tvRating.text = String.format("%.1f", it.rating)
+                    binding.tvResponseTime.text = "${it.avgResponseTime} min"
                 }
             }
         }
+    }
+
+    /**
+     * Observe nearby SOS from Firestore in real-time
+     */
+    private fun startObservingNearbySOS() {
+        if (currentLatitude == 0.0 || currentLongitude == 0.0) return
 
         viewLifecycleOwner.lifecycleScope.launch {
-            viewModel.newSOSAlert.collectLatest { alert ->
-                // Show notification or bottom sheet for new SOS
-                showToast("New SOS Alert: ${alert.userName} needs help!")
+            firestoreManager.observeNearbyActiveSOS(
+                latitude = currentLatitude,
+                longitude = currentLongitude,
+                radiusKm = 10.0
+            ).collectLatest { sosDataList ->
+                val sosList = sosDataList.mapNotNull { data ->
+                    try {
+                        NearbySOSData(
+                            id = data["sosId"] as? String ?: return@mapNotNull null,
+                            userName = data["userName"] as? String ?: "",
+                            sosType = data["sosType"] as? String ?: Constants.SOSType.EMERGENCY,
+                            latitude = data["latitude"] as? Double ?: 0.0,
+                            longitude = data["longitude"] as? Double ?: 0.0,
+                            address = data["address"] as? String,
+                            distanceKm = data["distanceKm"] as? Double ?: 0.0,
+                            createdAt = (data["createdAt"] as? com.google.firebase.Timestamp)?.toDate()?.time
+                                ?: System.currentTimeMillis()
+                        )
+                    } catch (e: Exception) {
+                        null
+                    }
+                }
+
+                requireActivity().runOnUiThread {
+                    updateSOSList(sosList)
+                    updateMapMarkers(sosList)
+
+                    // Show alert for new SOS
+                    if (sosList.isNotEmpty()) {
+                        val nearest = sosList.first()
+                        showNewSOSAlert(nearest)
+                    }
+                }
             }
+        }
+    }
+
+    private fun showNewSOSAlert(sos: NearbySOSData) {
+        // You can show a snackbar or bottom sheet here
+        binding.cardNewSOS.visibility = View.VISIBLE
+        binding.tvNewSOSInfo.text = "${sos.userName} needs help! (${String.format("%.1f", sos.distanceKm)} km away)"
+        binding.btnRespondNow.setOnClickListener {
+            navigateToRespondSOS(sos)
+        }
+        binding.btnDismiss.setOnClickListener {
+            binding.cardNewSOS.visibility = View.GONE
         }
     }
 
     override fun onMapReady(map: GoogleMap) {
         googleMap = map
-
-        map.uiSettings.apply {
-            isZoomControlsEnabled = true
-            isMyLocationButtonEnabled = true
-        }
+        mapsHelper.configureMapForHelper(map)
 
         if (PermissionUtils.hasLocationPermission(requireContext())) {
             try {
@@ -171,14 +251,84 @@ class HelperDashboardFragment : BaseFragment<FragmentHelperDashboardBinding>(), 
             }
             true
         }
+
+        // Draw 10km radius circle
+        if (currentLatitude != 0.0 && currentLongitude != 0.0) {
+            mapsHelper.drawRadiusCircle(
+                map,
+                currentLatitude,
+                currentLongitude,
+                10000.0 // 10km
+            )
+            map.animateCamera(
+                CameraUpdateFactory.newLatLngZoom(
+                    LatLng(currentLatitude, currentLongitude),
+                    12f
+                )
+            )
+        }
+    }
+
+    private fun getCurrentLocation() {
+        if (ActivityCompat.checkSelfPermission(
+                requireContext(),
+                Manifest.permission.ACCESS_FINE_LOCATION
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+
+        fusedLocationClient.lastLocation.addOnSuccessListener { location ->
+            location?.let {
+                currentLatitude = it.latitude
+                currentLongitude = it.longitude
+
+                viewModel.setCurrentLocation(it.latitude, it.longitude)
+
+                googleMap?.animateCamera(
+                    CameraUpdateFactory.newLatLngZoom(
+                        LatLng(it.latitude, it.longitude),
+                        13f
+                    )
+                )
+
+                // Draw helper radius
+                googleMap?.let { map ->
+                    mapsHelper.drawRadiusCircle(
+                        map,
+                        it.latitude,
+                        it.longitude,
+                        10000.0
+                    )
+                }
+
+                // Start observing if helper is active
+                if (binding.switchAvailability.isChecked) {
+                    startObservingNearbySOS()
+                }
+            }
+        }
+    }
+
+    private fun updateAvailabilityUI(isActive: Boolean) {
+        binding.tvStatus.text = if (isActive) "🟢 You are online and available" else "🔴 You are offline"
+        binding.tvStatus.setTextColor(
+            requireContext().getColor(
+                if (isActive) R.color.success_green else R.color.text_secondary
+            )
+        )
+        binding.statusIndicator.setBackgroundResource(
+            if (isActive) R.drawable.bg_status_online else R.drawable.bg_status_offline
+        )
     }
 
     private fun updateSOSList(sosList: List<NearbySOSData>) {
-        binding.tvNearbyCount.text = sosList.size.toString()
+        binding.tvNearbyCount.text = "${sosList.size}"
 
         if (sosList.isEmpty()) {
             binding.tvNoSos.visibility = View.VISIBLE
             binding.rvNearbySos.visibility = View.GONE
+            binding.tvNoSos.text = "No active SOS alerts nearby\nStay vigilant!"
         } else {
             binding.tvNoSos.visibility = View.GONE
             binding.rvNearbySos.visibility = View.VISIBLE
@@ -198,28 +348,35 @@ class HelperDashboardFragment : BaseFragment<FragmentHelperDashboardBinding>(), 
                 Constants.SOSType.HARASSMENT -> BitmapDescriptorFactory.HUE_RED
                 Constants.SOSType.ACCIDENT -> BitmapDescriptorFactory.HUE_ORANGE
                 Constants.SOSType.FIRE -> BitmapDescriptorFactory.HUE_YELLOW
-                else -> BitmapDescriptorFactory.HUE_VIOLET
+                Constants.SOSType.THEFT -> BitmapDescriptorFactory.HUE_VIOLET
+                else -> BitmapDescriptorFactory.HUE_RED
+            }
+
+            val sosEmoji = when (sos.sosType) {
+                Constants.SOSType.MEDICAL -> "🏥"
+                Constants.SOSType.HARASSMENT -> "🚨"
+                Constants.SOSType.ACCIDENT -> "🚗"
+                Constants.SOSType.FIRE -> "🔥"
+                Constants.SOSType.THEFT -> "🦹"
+                else -> "🆘"
             }
 
             val marker = googleMap?.addMarker(
                 MarkerOptions()
                     .position(position)
-                    .title("${sos.sosType.uppercase()} - ${sos.userName}")
+                    .title("$sosEmoji ${sos.sosType.uppercase()} - ${sos.userName}")
+                    .snippet("${String.format("%.1f", sos.distanceKm)} km away")
                     .icon(BitmapDescriptorFactory.defaultMarker(markerColor))
             )
             marker?.tag = sos.id
             marker?.let { sosMarkers[sos.id] = it }
         }
 
-        // Zoom to show all markers
-        if (sosList.isNotEmpty()) {
-            val firstSOS = sosList.first()
-            googleMap?.animateCamera(
-                CameraUpdateFactory.newLatLngZoom(
-                    LatLng(firstSOS.latitude, firstSOS.longitude),
-                    12f
-                )
-            )
+        // Fit all markers in view
+        if (sosList.isNotEmpty() && currentLatitude != 0.0) {
+            val allPositions = mutableListOf(LatLng(currentLatitude, currentLongitude))
+            allPositions.addAll(sosList.map { LatLng(it.latitude, it.longitude) })
+            mapsHelper.fitBoundsToMarkers(googleMap!!, allPositions, 100)
         }
     }
 
@@ -241,6 +398,17 @@ class HelperDashboardFragment : BaseFragment<FragmentHelperDashboardBinding>(), 
                 action = LocationService.ACTION_START
             }
             requireContext().startForegroundService(intent)
+
+            // Update Firestore with availability
+            viewLifecycleOwner.lifecycleScope.launch {
+                val userId = viewModel.getUserId()
+                firestoreManager.updateHelperLocation(
+                    helperId = userId,
+                    latitude = currentLatitude,
+                    longitude = currentLongitude,
+                    isAvailable = true
+                )
+            }
         } else {
             showToast("Location permissions required to go online")
             binding.switchAvailability.isChecked = false
@@ -252,10 +420,22 @@ class HelperDashboardFragment : BaseFragment<FragmentHelperDashboardBinding>(), 
             action = LocationService.ACTION_STOP
         }
         requireContext().startService(intent)
+
+        // Update Firestore with availability
+        viewLifecycleOwner.lifecycleScope.launch {
+            val userId = viewModel.getUserId()
+            firestoreManager.updateHelperLocation(
+                helperId = userId,
+                latitude = currentLatitude,
+                longitude = currentLongitude,
+                isAvailable = false
+            )
+        }
     }
 
     override fun onResume() {
         super.onResume()
+        getCurrentLocation()
         viewModel.refreshNearbySOS()
     }
 }

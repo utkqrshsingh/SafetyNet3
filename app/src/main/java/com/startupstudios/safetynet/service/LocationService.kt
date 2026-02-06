@@ -16,6 +16,7 @@ import com.google.android.gms.location.*
 import com.startupstudios.safetynet.R
 import com.startupstudios.safetynet.SafetyNetApp
 import com.startupstudios.safetynet.data.local.preferences.PreferenceManager
+import com.startupstudios.safetynet.data.remote.firebase.FirestoreManager
 import com.startupstudios.safetynet.data.remote.websocket.SocketManager
 import com.startupstudios.safetynet.data.repository.HelperRepository
 import com.startupstudios.safetynet.utils.Constants
@@ -24,22 +25,15 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 
-/**
- * Foreground service for tracking helper's location when they are available.
- * This service runs in the background and periodically updates the helper's
- * location to the server so they can receive nearby SOS alerts.
- */
 @AndroidEntryPoint
 class LocationService : Service() {
 
     companion object {
         private const val TAG = "LocationService"
 
-        // Actions
         const val ACTION_START = "com.startupstudios.safetynet.action.START_LOCATION_SERVICE"
         const val ACTION_STOP = "com.startupstudios.safetynet.action.STOP_LOCATION_SERVICE"
 
-        // Service state
         var isRunning = false
             private set
     }
@@ -56,17 +50,19 @@ class LocationService : Service() {
     @Inject
     lateinit var preferenceManager: PreferenceManager
 
+    @Inject
+    lateinit var firestoreManager: FirestoreManager
+
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private var currentLocation: Location? = null
 
-    // Location request for helper tracking (less frequent than SOS)
     private val locationRequest = LocationRequest.Builder(
         Priority.PRIORITY_BALANCED_POWER_ACCURACY,
-        Constants.Location.HELPER_UPDATE_INTERVAL // 30 seconds
+        Constants.Location.HELPER_UPDATE_INTERVAL
     ).apply {
-        setMinUpdateIntervalMillis(15000L) // 15 seconds minimum
-        setMaxUpdateDelayMillis(60000L) // 1 minute max delay for batching
+        setMinUpdateIntervalMillis(15000L)
+        setMaxUpdateDelayMillis(60000L)
         setWaitForAccurateLocation(false)
     }.build()
 
@@ -137,7 +133,7 @@ class LocationService : Service() {
         )
 
         return NotificationCompat.Builder(this, SafetyNetApp.LOCATION_CHANNEL_ID)
-            .setContentTitle("SafetyNet Helper Active")
+            .setContentTitle("🟢 SafetyNet Helper Active")
             .setContentText("You're available to help others nearby")
             .setSmallIcon(R.drawable.ic_helper_active)
             .setOngoing(true)
@@ -169,7 +165,6 @@ class LocationService : Service() {
             Looper.getMainLooper()
         )
 
-        // Get last known location immediately
         fusedLocationClient.lastLocation.addOnSuccessListener { location ->
             location?.let {
                 currentLocation = it
@@ -188,11 +183,23 @@ class LocationService : Service() {
     private fun onLocationUpdate(location: Location) {
         serviceScope.launch {
             try {
-                // Update via API
+                // Update via REST API
                 helperRepository.updateHelperLocation(
                     latitude = location.latitude,
                     longitude = location.longitude
                 )
+
+                // Update via Firestore for real-time
+                val userId = preferenceManager.getUserId() ?: return@launch
+                firestoreManager.updateHelperLocation(
+                    helperId = userId,
+                    latitude = location.latitude,
+                    longitude = location.longitude,
+                    isAvailable = true
+                )
+
+                // Also emit via socket for real-time updates
+                socketManager.emitHelperLocation(location.latitude, location.longitude)
 
                 Log.d(TAG, "Location updated: ${location.latitude}, ${location.longitude}")
             } catch (e: Exception) {
@@ -225,6 +232,15 @@ class LocationService : Service() {
                         latitude = location.latitude,
                         longitude = location.longitude
                     ).first()
+
+                    // Update Firestore
+                    val userId = preferenceManager.getUserId() ?: return@launch
+                    firestoreManager.updateHelperLocation(
+                        helperId = userId,
+                        latitude = location.latitude,
+                        longitude = location.longitude,
+                        isAvailable = false
+                    )
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to update availability", e)

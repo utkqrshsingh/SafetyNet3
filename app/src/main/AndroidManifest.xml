@@ -41,6 +41,11 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
+    <!-- OpenGL for Maps (optional but recommended) -->
+    <uses-feature
+        android:glEsVersion="0x00020000"
+        android:required="true" />
+
     <application
         android:name=".SafetyNetApp"
         android:allowBackup="true"
@@ -58,6 +63,11 @@
         <meta-data
             android:name="com.google.android.geo.API_KEY"
             android:value="${MAPS_API_KEY}" />
+
+        <!-- Google Maps settings -->
+        <meta-data
+            android:name="com.google.android.gms.version"
+            android:value="@integer/google_play_services_version" />
 
         <!-- Splash Activity -->
         <activity
@@ -107,11 +117,28 @@
             android:turnScreenOn="true"
             android:showWhenLocked="true" />
 
+        <activity
+            android:name=".ui.sos.QuickSOSActivity"
+            android:exported="true"
+            android:launchMode="singleInstance"
+            android:showOnLockScreen="true"
+            android:turnScreenOn="true"
+            android:showWhenLocked="true"
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.SafetyNet.Transparent">
+            <intent-filter>
+                <action android:name="com.startupstudios.safetynet.QUICK_SOS" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
         <!-- Helper Activities -->
         <activity
             android:name=".ui.helper.RespondToSOSActivity"
             android:exported="false"
-            android:launchMode="singleTop" />
+            android:launchMode="singleTop"
+            android:showOnLockScreen="true"
+            android:turnScreenOn="true" />
 
         <activity
             android:name=".ui.helper.RegisterHelperActivity"
@@ -141,6 +168,11 @@
             android:exported="false" />
 
         <service
+            android:name=".service.HelperResponseService"
+            android:foregroundServiceType="location"
+            android:exported="false" />
+
+        <service
             android:name=".service.MyFirebaseMessagingService"
             android:exported="false">
             <intent-filter>
@@ -156,6 +188,15 @@
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".receiver.NotificationActionReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.startupstudios.safetynet.ACTION_DECLINE_SOS" />
+                <action android:name="com.startupstudios.safetynet.ACTION_ACCEPT_SOS" />
             </intent-filter>
         </receiver>
 
